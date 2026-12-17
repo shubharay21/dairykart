@@ -171,18 +171,20 @@ class _CartScreenState extends State<CartScreen> {
                           padding: const EdgeInsets.all(12),
                           child: Row(
                             children: [
-                              Container(
-                                width: 60,
-                                height: 60,
-                                decoration: BoxDecoration(
-                                  color: product.accentColor
-                                      .withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Icon(
-                                  product.category.icon,
-                                  color: product.accentColor,
-                                  size: 32,
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: SizedBox(
+                                  width: 60,
+                                  height: 60,
+                                  child: Image.asset(
+                                    product.imageAsset,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => Icon(
+                                      product.category.icon,
+                                      color: product.accentColor,
+                                      size: 32,
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),

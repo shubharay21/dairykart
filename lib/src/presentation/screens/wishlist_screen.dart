@@ -80,16 +80,19 @@ class WishlistScreen extends StatelessWidget {
                       ),
                     );
                   },
-                  leading: Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: product.accentColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      product.category.icon,
-                      color: product.accentColor,
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      width: 52,
+                      height: 52,
+                      child: Image.asset(
+                        product.imageAsset,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Icon(
+                          product.category.icon,
+                          color: product.accentColor,
+                        ),
+                      ),
                     ),
                   ),
                   title: Text(

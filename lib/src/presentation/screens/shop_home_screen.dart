@@ -490,11 +490,17 @@ class _DairyProductCard extends StatelessWidget {
                 color: product.accentColor.withValues(alpha: 0.08),
                 child: Stack(
                   children: [
-                    Center(
-                      child: Icon(
-                        product.category.icon,
-                        size: 52,
-                        color: product.accentColor,
+                    Positioned.fill(
+                      child: Image.asset(
+                        product.imageAsset,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Center(
+                          child: Icon(
+                            product.category.icon,
+                            size: 52,
+                            color: product.accentColor,
+                          ),
+                        ),
                       ),
                     ),
                     Positioned(

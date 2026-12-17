@@ -61,6 +61,10 @@ flutter:
 
   assets:
     - assets/images/dairykart_logo.png
+    - assets/images/cow_milk.png
+    - assets/images/cow_ghee.png
+    - assets/images/butter.png
+    - assets/images/paneer.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

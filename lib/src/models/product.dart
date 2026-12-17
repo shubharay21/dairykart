@@ -2,15 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 /// Dairy product categories.
 enum DairyCategory {
-  cowMilk('Cow Milk', Icons.local_drink),
-  ghee('Ghee', Icons.water_drop),
-  butter('Butter', Icons.bakery_dining),
-  paneer('Paneer', Icons.grid_view_rounded);
+  cowMilk('Cow Milk', Icons.local_drink, 'assets/images/cow_milk.png'),
+  ghee('Ghee', Icons.water_drop, 'assets/images/cow_ghee.png'),
+  butter('Butter', Icons.bakery_dining, 'assets/images/butter.png'),
+  paneer('Paneer', Icons.grid_view_rounded, 'assets/images/paneer.png');
 
-  const DairyCategory(this.label, this.icon);
+  const DairyCategory(this.label, this.icon, this.imageAsset);
 
   final String label;
   final IconData icon;
+  final String imageAsset;
 }
 
 /// Immutable dairy product model with MRP, selling price, and pack details.
@@ -49,4 +50,6 @@ class Product {
       mrp > price ? (((mrp - price) / mrp) * 100).round() : 0;
 
   double get savings => mrp > price ? mrp - price : 0.0;
+
+  String get imageAsset => category.imageAsset;
 }

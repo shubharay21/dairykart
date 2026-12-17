@@ -92,18 +92,16 @@ class ProductDetailScreen extends StatelessWidget {
               color: product.accentColor.withValues(alpha: 0.08),
               child: Stack(
                 children: [
-                  Center(
-                    child: Container(
-                      width: 136,
-                      height: 136,
-                      decoration: BoxDecoration(
-                        color: product.accentColor.withValues(alpha: 0.16),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        product.category.icon,
-                        size: 72,
-                        color: product.accentColor,
+                  Positioned.fill(
+                    child: Image.asset(
+                      product.imageAsset,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => Center(
+                        child: Icon(
+                          product.category.icon,
+                          size: 72,
+                          color: product.accentColor,
+                        ),
                       ),
                     ),
                   ),
