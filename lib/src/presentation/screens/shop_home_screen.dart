@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/dairy_catalog.dart';
 import '../../models/product.dart';
+import '../../state/auth_controller.dart';
 import '../../state/cart_controller.dart';
+import '../../state/orders_controller.dart';
+import '../../state/wishlist_controller.dart';
 import 'cart_screen.dart';
 import 'product_detail_screen.dart';
 
@@ -12,9 +15,18 @@ const Color _flipkartOrange = Color(0xFFFB641B);
 
 /// Flipkart-style home screen for Cow Milk, Ghee, Butter, and Paneer.
 class ShopHomeScreen extends StatefulWidget {
-  const ShopHomeScreen({super.key, required this.cart});
+  const ShopHomeScreen({
+    super.key,
+    required this.auth,
+    required this.cart,
+    required this.wishlist,
+    required this.orders,
+  });
 
+  final AuthController auth;
   final CartController cart;
+  final WishlistController wishlist;
+  final OrdersController orders;
 
   @override
   State<ShopHomeScreen> createState() => _ShopHomeScreenState();
@@ -22,12 +34,34 @@ class ShopHomeScreen extends StatefulWidget {
 
 class _ShopHomeScreenState extends State<ShopHomeScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final PageController _bannerController = PageController();
   DairyCategory? _selectedCategory;
   String _searchQuery = '';
+  int _bannerIndex = 0;
+
+  static const List<({String title, String subtitle, List<Color> colors})>
+      _banners = [
+    (
+      title: 'Farm-Fresh A2 Cow Milk',
+      subtitle: 'Delivered chilled every morning • Code: FRESH10',
+      colors: [Color(0xFF1E3A8A), _flipkartBlue],
+    ),
+    (
+      title: 'Pure Bilona Desi Ghee',
+      subtitle: 'Up to 18% OFF • Flat ₹50 OFF with DAIRY50',
+      colors: [Color(0xFFB45309), Color(0xFFF59E0B)],
+    ),
+    (
+      title: 'Soft Malai Paneer & Butter',
+      subtitle: 'Zero preservatives • Free Delivery ₹499+',
+      colors: [Color(0xFF065F46), Color(0xFF10B981)],
+    ),
+  ];
 
   @override
   void dispose() {
     _searchController.dispose();
+    _bannerController.dispose();
     super.dispose();
   }
 
@@ -47,6 +81,10 @@ class _ShopHomeScreenState extends State<ShopHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final products = _filteredProducts;
+    final user = widget.auth.currentUser;
+    final deliveryAddress = user != null
+        ? '${user.address}, ${user.pincode}'
+        : 'Kolkata - 700001';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F3F6),
@@ -86,7 +124,11 @@ class _ShopHomeScreenState extends State<ShopHomeScreen> {
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => CartScreen(cart: widget.cart),
+                      builder: (_) => CartScreen(
+                        cart: widget.cart,
+                        orders: widget.orders,
+                        deliveryAddress: deliveryAddress,
+                      ),
                     ),
                   );
                 },
@@ -104,145 +146,253 @@ class _ShopHomeScreenState extends State<ShopHomeScreen> {
       ),
       body: Column(
         children: [
-          // Flipkart-style blue search header
+          // Flipkart-style blue search header + location strip
           Container(
             color: _flipkartBlue,
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: Colors.white,
-                hintText: 'Search for Cow Milk, Ghee, Butter, Paneer...',
-                prefixIcon: const Icon(Icons.search, color: Colors.black54),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                isDense: true,
-              ),
-              onChanged: (value) => setState(() => _searchQuery = value),
-            ),
-          ),
-
-          // Category strip
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: [
-                  _CategoryTab(
-                    label: 'All',
-                    icon: Icons.apps,
-                    color: _flipkartBlue,
-                    isSelected: _selectedCategory == null,
-                    onTap: () => setState(() => _selectedCategory = null),
-                  ),
-                  ...DairyCategory.values.map((cat) {
-                    return _CategoryTab(
-                      label: cat.label,
-                      icon: cat.icon,
-                      color: _flipkartBlue,
-                      isSelected: _selectedCategory == cat,
-                      onTap: () => setState(() => _selectedCategory = cat),
-                    );
-                  }),
-                ],
-              ),
-            ),
-          ),
-
-          // Promo banner
-          Container(
-            margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF1E3A8A), _flipkartBlue],
-              ),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Row(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: Column(
               children: [
-                Icon(Icons.bolt, color: _flipkartYellow, size: 22),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Farm-Fresh Dairy • Morning Delivery • Free Shipping ₹499+',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
+                TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: Colors.white,
+                    hintText: 'Search for Cow Milk, Ghee, Butter, Paneer...',
+                    prefixIcon:
+                        const Icon(Icons.search, color: Colors.black54),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(6),
+                      borderSide: BorderSide.none,
                     ),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                    isDense: true,
                   ),
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on,
+                      color: _flipkartYellow,
+                      size: 15,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        'Deliver to ${user?.name ?? 'Guest'} - ${user?.pincode ?? '700001'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
 
-          // Product Grid
+          // Scrollable content: Category strip + Banner + Product Grid
           Expanded(
-            child: products.isEmpty
-                ? const Center(child: Text('No dairy products found.'))
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final cols = constraints.maxWidth >= 900
-                          ? 4
-                          : constraints.maxWidth >= 600
-                              ? 3
-                              : 2;
-                      return GridView.builder(
-                        padding: const EdgeInsets.all(12),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: cols,
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 0.72,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final cols = constraints.maxWidth >= 900
+                    ? 4
+                    : constraints.maxWidth >= 600
+                        ? 3
+                        : 2;
+                return CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Container(
+                        color: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Row(
+                            children: [
+                              _CategoryTab(
+                                label: 'All',
+                                icon: Icons.apps,
+                                color: _flipkartBlue,
+                                isSelected: _selectedCategory == null,
+                                onTap: () =>
+                                    setState(() => _selectedCategory = null),
+                              ),
+                              ...DairyCategory.values.map((cat) {
+                                return _CategoryTab(
+                                  label: cat.label,
+                                  icon: cat.icon,
+                                  color: _flipkartBlue,
+                                  isSelected: _selectedCategory == cat,
+                                  onTap: () =>
+                                      setState(() => _selectedCategory = cat),
+                                );
+                              }),
+                            ],
+                          ),
                         ),
-                        itemCount: products.length,
-                        itemBuilder: (context, index) {
-                          final product = products[index];
-                          return _DairyProductCard(
-                            product: product,
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => ProductDetailScreen(
-                                    product: product,
-                                    cart: widget.cart,
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            height: 84,
+                            child: PageView.builder(
+                              controller: _bannerController,
+                              itemCount: _banners.length,
+                              onPageChanged: (idx) =>
+                                  setState(() => _bannerIndex = idx),
+                              itemBuilder: (context, index) {
+                                final b = _banners[index];
+                                return Container(
+                                  margin:
+                                      const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
                                   ),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(colors: b.colors),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.bolt,
+                                        color: _flipkartYellow,
+                                        size: 26,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              b.title,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                            Text(
+                                              b.subtitle,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Colors.white70,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children:
+                                List.generate(_banners.length, (index) {
+                              final active = index == _bannerIndex;
+                              return Container(
+                                width: active ? 16 : 6,
+                                height: 6,
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? _flipkartBlue
+                                      : Colors.black26,
+                                  borderRadius: BorderRadius.circular(3),
                                 ),
                               );
-                            },
-                            onAdd: () {
-                              widget.cart.addToCart(product);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '${product.title} added to cart',
-                                  ),
-                                  duration: const Duration(seconds: 1),
-                                ),
+                            }),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (products.isEmpty)
+                      const SliverFillRemaining(
+                        child: Center(
+                          child: Text('No dairy products found.'),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.all(12),
+                        sliver: SliverGrid(
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: cols,
+                            mainAxisSpacing: 10,
+                            crossAxisSpacing: 10,
+                            childAspectRatio: 0.70,
+                          ),
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) {
+                              final product = products[index];
+                              return _DairyProductCard(
+                                product: product,
+                                wishlist: widget.wishlist,
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => ProductDetailScreen(
+                                        product: product,
+                                        cart: widget.cart,
+                                        wishlist: widget.wishlist,
+                                        orders: widget.orders,
+                                        deliveryAddress: deliveryAddress,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                onAdd: () {
+                                  widget.cart.addToCart(product);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        '${product.title} added to cart',
+                                      ),
+                                      duration: const Duration(seconds: 1),
+                                    ),
+                                  );
+                                },
                               );
                             },
-                          );
-                        },
-                      );
-                    },
-                  ),
+                            childCount: products.length,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -275,8 +425,8 @@ class _CategoryTab extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 46,
-              height: 46,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
                 color: isSelected
                     ? color.withValues(alpha: 0.16)
@@ -290,7 +440,7 @@ class _CategoryTab extends StatelessWidget {
               child: Icon(
                 icon,
                 color: isSelected ? color : Colors.black54,
-                size: 22,
+                size: 21,
               ),
             ),
             const SizedBox(height: 5),
@@ -312,11 +462,13 @@ class _CategoryTab extends StatelessWidget {
 class _DairyProductCard extends StatelessWidget {
   const _DairyProductCard({
     required this.product,
+    required this.wishlist,
     required this.onTap,
     required this.onAdd,
   });
 
   final Product product;
+  final WishlistController wishlist;
   final VoidCallback onTap;
   final VoidCallback onAdd;
 
@@ -341,8 +493,33 @@ class _DairyProductCard extends StatelessWidget {
                     Center(
                       child: Icon(
                         product.category.icon,
-                        size: 54,
+                        size: 52,
                         color: product.accentColor,
+                      ),
+                    ),
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: ListenableBuilder(
+                        listenable: wishlist,
+                        builder: (context, _) {
+                          final fav = wishlist.isWishlisted(product.id);
+                          return InkWell(
+                            onTap: () => wishlist.toggle(product.id),
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                fav ? Icons.favorite : Icons.favorite_border,
+                                size: 16,
+                                color: fav ? Colors.pinkAccent : Colors.black45,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ),
                     Positioned(

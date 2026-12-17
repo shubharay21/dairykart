@@ -1,20 +1,54 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/cart_controller.dart';
+import '../../state/orders_controller.dart';
 
 const Color _flipkartBlue = Color(0xFF2874F0);
 const Color _flipkartOrange = Color(0xFFFB641B);
 
-/// Flipkart-style shopping cart with Price Details and Place Order action.
-class CartScreen extends StatelessWidget {
-  const CartScreen({super.key, required this.cart});
+/// Flipkart-style shopping cart with demo coupons, payment selector, and order placement.
+class CartScreen extends StatefulWidget {
+  const CartScreen({
+    super.key,
+    required this.cart,
+    required this.orders,
+    required this.deliveryAddress,
+  });
 
   final CartController cart;
+  final OrdersController orders;
+  final String deliveryAddress;
+
+  @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  final TextEditingController _couponController = TextEditingController();
+  String _paymentMethod = 'UPI / GPay';
+  String? _couponMessage;
+
+  @override
+  void dispose() {
+    _couponController.dispose();
+    super.dispose();
+  }
+
+  void _applyCoupon() {
+    final err = widget.cart.applyCoupon(_couponController.text);
+    setState(() {
+      _couponMessage = err ?? 'Coupon ${widget.cart.appliedCoupon} applied!';
+    });
+  }
 
   void _placeOrder(BuildContext context) {
-    final total = cart.total;
-    final count = cart.totalItems;
-    cart.clear();
+    final record = widget.orders.placeOrder(
+      items: widget.cart.items,
+      totalAmount: widget.cart.total,
+      paymentMethod: _paymentMethod,
+      deliveryAddress: widget.deliveryAddress,
+    );
+    widget.cart.clear();
 
     showDialog<void>(
       context: context,
@@ -26,8 +60,8 @@ class CartScreen extends StatelessWidget {
         ),
         title: const Text('Order Confirmed!'),
         content: Text(
-          'Your fresh dairy order of $count item${count == 1 ? '' : 's'} '
-          '(₹${total.toStringAsFixed(0)}) will be delivered tomorrow morning.',
+          'Order ${record.orderId} for ₹${record.totalAmount.toStringAsFixed(0)} '
+          'via ${record.paymentMethod} will arrive tomorrow morning.',
           textAlign: TextAlign.center,
         ),
         actions: [
@@ -54,11 +88,11 @@ class CartScreen extends StatelessWidget {
         title: const Text('My Cart'),
         actions: [
           ListenableBuilder(
-            listenable: cart,
+            listenable: widget.cart,
             builder: (context, _) {
-              if (cart.items.isEmpty) return const SizedBox.shrink();
+              if (widget.cart.items.isEmpty) return const SizedBox.shrink();
               return TextButton(
-                onPressed: cart.clear,
+                onPressed: widget.cart.clear,
                 child: const Text(
                   'Clear',
                   style: TextStyle(color: Colors.white),
@@ -69,9 +103,9 @@ class CartScreen extends StatelessWidget {
         ],
       ),
       body: ListenableBuilder(
-        listenable: cart,
+        listenable: widget.cart,
         builder: (context, _) {
-          if (cart.items.isEmpty) {
+          if (widget.cart.items.isEmpty) {
             return const Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -102,7 +136,32 @@ class CartScreen extends StatelessWidget {
                 child: ListView(
                   padding: const EdgeInsets.all(12),
                   children: [
-                    ...cart.items.map((item) {
+                    // Delivery address card
+                    Card(
+                      color: Colors.white,
+                      elevation: 0.5,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        leading: const Icon(
+                          Icons.location_on,
+                          color: _flipkartBlue,
+                        ),
+                        title: const Text(
+                          'Deliver to:',
+                          style: TextStyle(fontSize: 12, color: Colors.black54),
+                        ),
+                        subtitle: Text(
+                          widget.deliveryAddress,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Cart items
+                    ...widget.cart.items.map((item) {
                       final product = item.product;
                       return Card(
                         color: Colors.white,
@@ -113,8 +172,8 @@ class CartScreen extends StatelessWidget {
                           child: Row(
                             children: [
                               Container(
-                                width: 64,
-                                height: 64,
+                                width: 60,
+                                height: 60,
                                 decoration: BoxDecoration(
                                   color: product.accentColor
                                       .withValues(alpha: 0.12),
@@ -123,7 +182,7 @@ class CartScreen extends StatelessWidget {
                                 child: Icon(
                                   product.category.icon,
                                   color: product.accentColor,
-                                  size: 34,
+                                  size: 32,
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -170,7 +229,8 @@ class CartScreen extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   IconButton(
-                                    onPressed: () => cart.decrement(product.id),
+                                    onPressed: () =>
+                                        widget.cart.decrement(product.id),
                                     icon: const Icon(
                                       Icons.remove_circle_outline,
                                     ),
@@ -184,7 +244,8 @@ class CartScreen extends StatelessWidget {
                                     ),
                                   ),
                                   IconButton(
-                                    onPressed: () => cart.increment(product.id),
+                                    onPressed: () =>
+                                        widget.cart.increment(product.id),
                                     icon: const Icon(Icons.add_circle_outline),
                                     visualDensity: VisualDensity.compact,
                                   ),
@@ -195,7 +256,107 @@ class CartScreen extends StatelessWidget {
                         ),
                       );
                     }),
-                    const SizedBox(height: 6),
+
+                    // Promo coupon card
+                    Card(
+                      color: Colors.white,
+                      elevation: 0.5,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Apply Promo Coupon (FRESH10 or DAIRY50)',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _couponController,
+                                    textCapitalization:
+                                        TextCapitalization.characters,
+                                    decoration: const InputDecoration(
+                                      hintText: 'Enter coupon code',
+                                      isDense: true,
+                                      border: OutlineInputBorder(),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                FilledButton(
+                                  onPressed: _applyCoupon,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: _flipkartBlue,
+                                  ),
+                                  child: const Text('Apply'),
+                                ),
+                              ],
+                            ),
+                            if (_couponMessage != null) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                _couponMessage!,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: widget.cart.appliedCoupon != null
+                                      ? const Color(0xFF388E3C)
+                                      : Colors.redAccent,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // Payment method selector
+                    Card(
+                      color: Colors.white,
+                      elevation: 0.5,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'PAYMENT METHOD',
+                              style: TextStyle(
+                                color: Colors.black54,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                'UPI / GPay',
+                                'Cash on Delivery',
+                                'Card',
+                              ].map((method) {
+                                return ChoiceChip(
+                                  label: Text(method),
+                                  selected: _paymentMethod == method,
+                                  onSelected: (_) =>
+                                      setState(() => _paymentMethod = method),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // Price details
                     Card(
                       color: Colors.white,
                       elevation: 0.5,
@@ -215,36 +376,47 @@ class CartScreen extends StatelessWidget {
                             ),
                             const Divider(height: 20),
                             _PriceRow(
-                              label: 'Price (${cart.totalItems} items)',
-                              value: '₹${cart.mrpTotal.toStringAsFixed(0)}',
+                              label: 'Price (${widget.cart.totalItems} items)',
+                              value:
+                                  '₹${widget.cart.mrpTotal.toStringAsFixed(0)}',
                             ),
                             const SizedBox(height: 8),
                             _PriceRow(
-                              label: 'Discount',
+                              label: 'Product Discount',
                               value:
-                                  '-₹${cart.totalSavings.toStringAsFixed(0)}',
+                                  '-₹${widget.cart.productSavings.toStringAsFixed(0)}',
                               valueColor: const Color(0xFF388E3C),
                             ),
+                            if (widget.cart.couponDiscount > 0) ...[
+                              const SizedBox(height: 8),
+                              _PriceRow(
+                                label:
+                                    'Coupon (${widget.cart.appliedCoupon})',
+                                value:
+                                    '-₹${widget.cart.couponDiscount.toStringAsFixed(0)}',
+                                valueColor: const Color(0xFF388E3C),
+                              ),
+                            ],
                             const SizedBox(height: 8),
                             _PriceRow(
                               label: 'Delivery Charges',
-                              value: cart.deliveryFee == 0
+                              value: widget.cart.deliveryFee == 0
                                   ? 'FREE'
-                                  : '₹${cart.deliveryFee.toStringAsFixed(0)}',
-                              valueColor: cart.deliveryFee == 0
+                                  : '₹${widget.cart.deliveryFee.toStringAsFixed(0)}',
+                              valueColor: widget.cart.deliveryFee == 0
                                   ? const Color(0xFF388E3C)
                                   : null,
                             ),
                             const Divider(height: 22),
                             _PriceRow(
                               label: 'Total Amount',
-                              value: '₹${cart.total.toStringAsFixed(0)}',
+                              value: '₹${widget.cart.total.toStringAsFixed(0)}',
                               isBold: true,
                             ),
-                            if (cart.totalSavings > 0) ...[
+                            if (widget.cart.totalSavings > 0) ...[
                               const SizedBox(height: 10),
                               Text(
-                                'You will save ₹${cart.totalSavings.toStringAsFixed(0)} on this order',
+                                'You will save ₹${widget.cart.totalSavings.toStringAsFixed(0)} on this order',
                                 style: const TextStyle(
                                   color: Color(0xFF388E3C),
                                   fontWeight: FontWeight.w600,
@@ -273,7 +445,7 @@ class CartScreen extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '₹${cart.total.toStringAsFixed(0)}',
+                            '₹${widget.cart.total.toStringAsFixed(0)}',
                             style: const TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.bold,

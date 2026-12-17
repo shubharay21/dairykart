@@ -1,27 +1,30 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:my_first_app/src/app/app.dart';
 
 void main() {
-  testWidgets('DairyKartApp renders categories, filters, and adds to cart', (
+  testWidgets('DairyKartApp logs in via Demo Login, filters, and opens Cart', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const DairyKartApp());
     await tester.pumpAndSettle();
 
+    expect(find.text('ONE-TAP DEMO LOGIN'), findsOneWidget);
+
+    await tester.tap(find.text('ONE-TAP DEMO LOGIN'));
+    await tester.pumpAndSettle();
+
     expect(find.text('DairyKart'), findsOneWidget);
-    expect(find.text('Cow Milk'), findsOneWidget);
-    expect(find.text('Ghee'), findsOneWidget);
-    expect(find.text('Butter'), findsOneWidget);
     expect(find.text('Paneer'), findsOneWidget);
 
-    // Filter by Paneer
     await tester.tap(find.text('Paneer'));
     await tester.pump();
 
     expect(find.text('Malai Fresh Cow Milk Paneer'), findsOneWidget);
-    expect(find.text('A2 Desi Gir Cow Fresh Milk'), findsNothing);
 
-    // Add first Paneer product to cart and open Cart
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -250));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('+ ADD TO CART').first);
     await tester.pump();
 

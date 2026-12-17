@@ -2,22 +2,30 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/product.dart';
 import '../../state/cart_controller.dart';
+import '../../state/orders_controller.dart';
+import '../../state/wishlist_controller.dart';
 import 'cart_screen.dart';
 
 const Color _flipkartBlue = Color(0xFF2874F0);
 const Color _flipkartAmber = Color(0xFFFF9F00);
 const Color _flipkartOrange = Color(0xFFFB641B);
 
-/// Flipkart-style product detail page for dairy items.
+/// Flipkart-style product detail page with wishlist, Add to Cart, and Buy Now.
 class ProductDetailScreen extends StatelessWidget {
   const ProductDetailScreen({
     super.key,
     required this.product,
     required this.cart,
+    required this.wishlist,
+    required this.orders,
+    required this.deliveryAddress,
   });
 
   final Product product;
   final CartController cart;
+  final WishlistController wishlist;
+  final OrdersController orders;
+  final String deliveryAddress;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +41,20 @@ class ProductDetailScreen extends StatelessWidget {
         ),
         actions: [
           ListenableBuilder(
+            listenable: wishlist,
+            builder: (context, _) {
+              final fav = wishlist.isWishlisted(product.id);
+              return IconButton(
+                tooltip: 'Wishlist',
+                onPressed: () => wishlist.toggle(product.id),
+                icon: Icon(
+                  fav ? Icons.favorite : Icons.favorite_border,
+                  color: fav ? Colors.pinkAccent : Colors.white,
+                ),
+              );
+            },
+          ),
+          ListenableBuilder(
             listenable: cart,
             builder: (context, _) {
               final count = cart.totalItems;
@@ -41,7 +63,11 @@ class ProductDetailScreen extends StatelessWidget {
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => CartScreen(cart: cart),
+                      builder: (_) => CartScreen(
+                        cart: cart,
+                        orders: orders,
+                        deliveryAddress: deliveryAddress,
+                      ),
                     ),
                   );
                 },
@@ -61,22 +87,22 @@ class ProductDetailScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              height: 240,
+              height: 230,
               width: double.infinity,
               color: product.accentColor.withValues(alpha: 0.08),
               child: Stack(
                 children: [
                   Center(
                     child: Container(
-                      width: 140,
-                      height: 140,
+                      width: 136,
+                      height: 136,
                       decoration: BoxDecoration(
                         color: product.accentColor.withValues(alpha: 0.16),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         product.category.icon,
-                        size: 76,
+                        size: 72,
                         color: product.accentColor,
                       ),
                     ),
@@ -323,7 +349,11 @@ class ProductDetailScreen extends StatelessWidget {
                   cart.addToCart(product);
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => CartScreen(cart: cart),
+                      builder: (_) => CartScreen(
+                        cart: cart,
+                        orders: orders,
+                        deliveryAddress: deliveryAddress,
+                      ),
                     ),
                   );
                 },
